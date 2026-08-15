@@ -1,103 +1,85 @@
-const browser = chrome || browser
+const tabQuery = async (options, params = {}) => {
+	if (!options.countPinnedTabs) {
+		params.pinned = false; // only non-pinned tabs
+	}
+	return await chrome.tabs.query(params);
+};
 
-const tabQuery = (options, params = {}) => new Promise(res => {
-	if (!options.countPinnedTabs) params.pinned = false // only non-pinned tabs
-	browser.tabs.query(params, tabs => res(tabs))
-})
+const windowRemaining = async (options) => {
+	const tabs = await tabQuery(options, { currentWindow: true });
+	return options.maxWindow - tabs.length;
+};
 
-const windowRemaining = options =>
-	tabQuery(options, { currentWindow: true })
-		.then(tabs => options.maxWindow - tabs.length)
+const totalRemaining = async (options) => {
+	const tabs = await tabQuery(options);
+	return options.maxTotal - tabs.length;
+};
 
-const totalRemaining = options =>
-	tabQuery(options)
-		.then(tabs => options.maxTotal - tabs.length)
-
-const updateBadge = options => {
+const updateBadge = async (options) => {
 	if (!options.displayBadge) {
-		browser.browserAction.setBadgeText({ text: "" })
+		await chrome.action.setBadgeText({ text: "" });
 		return;
 	}
 
-	Promise.all([windowRemaining(options), totalRemaining(options)])
-	.then(remaining => {
-		// console.log(remaining)
-		// remaining = [remainingInWindow, remainingInTotal]
-		browser.browserAction.setBadgeText({
-			text: Math.min(...remaining).toString()
-		})
-	})
-}
+	const [remWindow, remTotal] = await Promise.all([
+		windowRemaining(options),
+		totalRemaining(options)
+	]);
+	
+	const minRemaining = Math.min(remWindow, remTotal);
+	await chrome.action.setBadgeText({
+		text: minRemaining.toString()
+	});
+};
 
 // ----------------------------------------------------------------------------
 
 let $inputs;
 
-
-
-// Saves options to browser.storage
-const saveOptions = () => {
-
+// Saves options to chrome.storage
+const saveOptions = async () => {
 	const values = {};
 
 	for (let i = 0; i < $inputs.length; i++) {
 		const input = $inputs[i];
-
-		const value =
-			input.type === "checkbox" ?
-			input.checked :
-
-			input.value;
-
+		const value = input.type === "checkbox" ? input.checked : input.value;
 		values[input.id] = value;
 	}
 
 	const options = values;
 
-	browser.storage.sync.set(options, () => {
+	await chrome.storage.sync.set(options);
 
-		// Update status to let user know options were saved.
-		const status = document.getElementById('status');
-		status.className = 'notice';
-		status.textContent = 'Options saved.';
-		setTimeout(() => {
-			status.className += ' invisible';
-		}, 100);
+	// Update status to let user know options were saved.
+	const status = document.getElementById('status');
+	status.className = 'notice';
+	status.textContent = 'Options saved.';
+	setTimeout(() => {
+		status.className += ' invisible';
+	}, 100);
 
-
-		updateBadge(options)
-	});
-}
+	await updateBadge(options);
+};
 
 // Restores select box and checkbox state using the preferences
-// stored in browser.storage.
-const restoreOptions = () => {
-	browser.storage.sync.get("defaultOptions", (defaults) => {
-		browser.storage.sync.get(defaults.defaultOptions, (options) => {
+// stored in chrome.storage.
+const restoreOptions = async () => {
+	const defaults = await chrome.storage.sync.get("defaultOptions");
+	const options = await chrome.storage.sync.get(defaults.defaultOptions);
 
-			for (let i = 0; i < $inputs.length; i++) {
-				const input = $inputs[i];
+	for (let i = 0; i < $inputs.length; i++) {
+		const input = $inputs[i];
+		const valueType = input.type === "checkbox" ? "checked" : "value";
+		input[valueType] = options[input.id];
+	}
+};
 
-				const valueType =
-					input.type === "checkbox" ?
-					"checked" :
-					"value";
-
-				input[valueType] = options[input.id];
-			};
-		});
-	});
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-	restoreOptions();
-
+document.addEventListener('DOMContentLoaded', async () => {
 	$inputs = document.querySelectorAll('#options input');
+	await restoreOptions();
 
-	const onChangeInputs =
-		document.querySelectorAll('#options [type="checkbox"], #options [type="number"]');
-	const onKeyupInputs =
-		document.querySelectorAll('#options [type="text"], #options [type="number"]');
+	const onChangeInputs = document.querySelectorAll('#options [type="checkbox"], #options [type="number"]');
+	const onKeyupInputs = document.querySelectorAll('#options [type="text"], #options [type="number"]');
 
 	for (let i = 0; i < onChangeInputs.length; i++) {
 		onChangeInputs[i].addEventListener('change', saveOptions);
@@ -106,17 +88,14 @@ document.addEventListener('DOMContentLoaded', () => {
 		onKeyupInputs[i].addEventListener('keyup', saveOptions);
 	}
 
-
 	// show special message
-
 	if (!localStorage.getItem('readMessage') && (new Date() < new Date('09-20-2020'))) {
-		document.querySelector('.message').classList.remove('hidden')
+		const messageEl = document.querySelector('.message');
+		if (messageEl) {
+			messageEl.classList.remove('hidden');
+		}
 		setTimeout(() => {
-			localStorage.setItem('readMessage', true)
+			localStorage.setItem('readMessage', true);
 		}, 2000);
 	}
 });
-
-
-
-
