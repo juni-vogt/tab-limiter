@@ -24,7 +24,8 @@
 	},
 	"permissions": [
 		"storage",
-		"notifications"
+		"notifications",
+		"alarms"
 	],
 
 	"manifest_version": 3

@@ -162,6 +162,20 @@ const handleTabCreated = async (tab) => {
 		return;
 	}
 
+	if (options.allowTempTabs) {
+		const duration = parseFloat(options.tempTabDuration) || 10;
+		await chrome.alarms.create(`temp-tab-${tab.id}`, { delayInMinutes: duration });
+		
+		await chrome.notifications.create(`temp-tab-created-${tab.id}`, {
+			type: "basic",
+			iconUrl: "icons/128.png",
+			title: "Temporary Tab Allowed",
+			message: `You opened a temporary tab that will be closed in ${duration} minute(s).`,
+			priority: 1
+		});
+		return; // Allow the tab to stay open for now
+	}
+
 	await displayAlert(options, place); // Alert about opening too many tabs
 
 	if (createdCount === 1) {
@@ -178,6 +192,33 @@ const handleTabCreated = async (tab) => {
 	}
 };
 
+// Alarm listener to close expired temporary tabs
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+	if (alarm.name.startsWith("temp-tab-")) {
+		const tabIdStr = alarm.name.slice("temp-tab-".length);
+		const tabId = parseInt(tabIdStr, 10);
+		if (!isNaN(tabId)) {
+			try {
+				await chrome.tabs.remove(tabId);
+				await chrome.notifications.create(`temp-tab-closed-${tabId}`, {
+					type: "basic",
+					iconUrl: "icons/128.png",
+					title: "Temporary Tab Closed",
+					message: "The temporary tab duration expired, and the tab was closed.",
+					priority: 1
+				});
+			} catch (err) {
+				console.log(`Failed to close temp tab ${tabId}:`, err.message || err);
+			}
+		}
+	}
+});
+
+// Listener to clean up alarms when temporary tabs are closed manually
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+	await chrome.alarms.clear(`temp-tab-${tabId}`);
+});
+
 const app = {
 	init: async function() {
 		await chrome.storage.sync.set({
@@ -185,6 +226,8 @@ const app = {
 				maxTotal: 50,
 				maxWindow: 20,
 				exceedTabNewWindow: false,
+				allowTempTabs: false,
+				tempTabDuration: 10,
 				displayAlert: true,
 				countPinnedTabs: false,
 				displayBadge: false,
