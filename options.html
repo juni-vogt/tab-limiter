@@ -52,6 +52,16 @@
 		<label for="alertMessage" data-i18n="alertMessageLabel">Alert box message</label>
 	</div>
 
+	<div id="site-limits-container">
+		<h2 data-i18n="siteLimitsTitle">Site Limits</h2>
+		<div id="site-limits-form">
+			<input id="new-site-domain" type="text" data-i18n="newSiteDomainPlaceholder" placeholder="e.g. youtube.com">
+			<input id="new-site-limit" type="number" min="1" value="2">
+			<button id="add-site-limit-btn" data-i18n="addSiteLimitBtn">Add Limit</button>
+		</div>
+		<div id="site-limits-list"></div>
+	</div>
+
 	<input id="info" type="checkbox">
 	<label for="info" data-i18n="placeholdersLabel">{Placeholders}</label>
 	<div class="container">

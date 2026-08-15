@@ -65,6 +65,104 @@ const saveOptions = async () => {
 	await updateBadge(options);
 };
 
+const renderSiteLimits = async () => {
+	await i18n.init();
+	const defaults = await chrome.storage.sync.get("defaultOptions");
+	const options = await chrome.storage.sync.get(defaults.defaultOptions);
+	const siteLimits = options.siteLimits || [];
+
+	const listContainer = document.getElementById('site-limits-list');
+	if (!listContainer) return;
+
+	listContainer.innerHTML = '';
+
+	if (siteLimits.length === 0) {
+		return;
+	}
+
+	const unitText = i18n.t('siteLimitUnit') || 'tabs';
+	const deleteText = i18n.t('deleteBtn') || 'Delete';
+
+	siteLimits.forEach((rule, index) => {
+		const item = document.createElement('div');
+		item.className = 'site-limit-item';
+
+		const domainSpan = document.createElement('span');
+		domainSpan.className = 'site-domain';
+		domainSpan.textContent = rule.domain;
+
+		const limitSpan = document.createElement('span');
+		limitSpan.className = 'site-limit-val';
+		limitSpan.textContent = `${rule.limit} ${unitText}`;
+
+		const deleteBtn = document.createElement('button');
+		deleteBtn.className = 'delete-btn';
+		deleteBtn.textContent = deleteText;
+		deleteBtn.addEventListener('click', async () => {
+			await deleteSiteLimit(index);
+		});
+
+		item.appendChild(domainSpan);
+		item.appendChild(limitSpan);
+		item.appendChild(deleteBtn);
+		listContainer.appendChild(item);
+	});
+};
+
+const deleteSiteLimit = async (index) => {
+	const defaults = await chrome.storage.sync.get("defaultOptions");
+	const options = await chrome.storage.sync.get(defaults.defaultOptions);
+	const siteLimits = options.siteLimits || [];
+
+	siteLimits.splice(index, 1);
+	await chrome.storage.sync.set({ siteLimits });
+	await renderSiteLimits();
+};
+
+const addSiteLimit = async () => {
+	const domainInput = document.getElementById('new-site-domain');
+	const limitInput = document.getElementById('new-site-limit');
+	if (!domainInput || !limitInput) return;
+
+	let domain = domainInput.value.trim().toLowerCase();
+	if (!domain) {
+		alert(i18n.t('invalidDomainAlert') || 'Please enter a valid domain name.');
+		return;
+	}
+
+	try {
+		if (domain.includes('://')) {
+			domain = new URL(domain).hostname;
+		} else if (domain.includes('/')) {
+			domain = domain.split('/')[0];
+		}
+	} catch (e) {}
+
+	if (domain.includes(' ') || domain.length < 3) {
+		alert(i18n.t('invalidDomainAlert') || 'Please enter a valid domain name.');
+		return;
+	}
+
+	const limit = parseInt(limitInput.value, 10);
+	if (isNaN(limit) || limit < 1) return;
+
+	const defaults = await chrome.storage.sync.get("defaultOptions");
+	const options = await chrome.storage.sync.get(defaults.defaultOptions);
+	const siteLimits = options.siteLimits || [];
+
+	const existingIndex = siteLimits.findIndex(r => r.domain === domain);
+	if (existingIndex > -1) {
+		siteLimits[existingIndex].limit = limit;
+	} else {
+		siteLimits.push({ domain, limit });
+	}
+
+	await chrome.storage.sync.set({ siteLimits });
+	domainInput.value = '';
+	limitInput.value = '2';
+	await renderSiteLimits();
+};
+
 // Restores options state using the preferences stored in chrome.storage
 const restoreOptions = async () => {
 	const defaults = await chrome.storage.sync.get("defaultOptions");
@@ -82,6 +180,8 @@ const restoreOptions = async () => {
 	if (langSelect) {
 		langSelect.value = options['language'] || 'en';
 	}
+
+	await renderSiteLimits();
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -108,6 +208,26 @@ document.addEventListener('DOMContentLoaded', async () => {
 			await saveOptions();
 			// Re-translate the DOM immediately
 			await i18n.translatePage();
+			await renderSiteLimits();
+		});
+	}
+
+	// Site Limits listeners
+	const addBtn = document.getElementById('add-site-limit-btn');
+	if (addBtn) {
+		addBtn.addEventListener('click', addSiteLimit);
+	}
+
+	const domainInput = document.getElementById('new-site-domain');
+	const limitInput = document.getElementById('new-site-limit');
+	if (domainInput) {
+		domainInput.addEventListener('keydown', (e) => {
+			if (e.key === 'Enter') addSiteLimit();
+		});
+	}
+	if (limitInput) {
+		limitInput.addEventListener('keydown', (e) => {
+			if (e.key === 'Enter') addSiteLimit();
 		});
 	}
 

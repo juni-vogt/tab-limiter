@@ -29,5 +29,13 @@
   "tempTabLimitReachedTitle": "Temporary Tab Limit Reached",
   "tempTabLimitReachedMessage": "You have reached the maximum allowed temporary tabs ({max}). This tab was closed.",
   "tabLimiterAlertTitle": "Tab Limiter",
-  "defaultAlertMessage": "You decided not to open more than {maxPlace} tabs in {place}"
+  "defaultAlertMessage": "You decided not to open more than {maxPlace} tabs in {place}",
+  "siteLimitsTitle": "Site Limits",
+  "newSiteDomainPlaceholder": "e.g. youtube.com",
+  "addSiteLimitBtn": "Add Limit",
+  "siteLimitUnit": "tabs",
+  "deleteBtn": "Delete",
+  "siteLimitAlertTitle": "Site Limit Reached",
+  "siteLimitAlertMessage": "You cannot open more than {limit} tabs for {domain}.",
+  "invalidDomainAlert": "Please enter a valid domain name."
 }

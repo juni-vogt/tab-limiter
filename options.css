@@ -144,3 +144,87 @@ dd {
 }
 
 .hidden { display: none; }
+
+#site-limits-container {
+	margin-top: 1.5em;
+	margin-bottom: 1.5em;
+	border-top: 1px solid #ddd;
+	padding-top: 1em;
+}
+
+#site-limits-container h2 {
+	font-size: 1.2em;
+	margin-top: 0;
+	margin-bottom: 0.8em;
+}
+
+#site-limits-form {
+	display: flex;
+	gap: 0.5em;
+	margin-bottom: 1.5em;
+	align-items: center;
+}
+
+#new-site-domain {
+	flex: 2;
+	margin-bottom: 0; /* Override default input margin-bottom */
+}
+
+#new-site-limit {
+	flex: 1;
+	margin-bottom: 0; /* Override default input margin-bottom */
+}
+
+#add-site-limit-btn {
+	padding: 0.4em 1em;
+	background-color: #4CAF50;
+	color: white;
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+	font: inherit;
+	white-space: nowrap;
+}
+
+#add-site-limit-btn:hover {
+	background-color: #45a049;
+}
+
+.site-limit-item {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 0.5em 0.8em;
+	border: 1px solid #eee;
+	border-radius: 4px;
+	margin-bottom: 0.5em;
+	background: #fafafa;
+}
+
+.site-limit-item .site-domain {
+	font-weight: bold;
+}
+
+.site-limit-item .site-limit-val {
+	color: #666;
+}
+
+.site-limit-item .delete-btn {
+	background-color: #f44336;
+	color: white;
+	border: none;
+	border-radius: 4px;
+	padding: 0.25em 0.6em;
+	cursor: pointer;
+	font: inherit;
+}
+
+.site-limit-item .delete-btn:hover {
+	background-color: #da190b;
+}
+
+/* RTL layout adjustments for site-limits */
+html[dir="rtl"] #add-site-limit-btn {
+	margin-left: 0;
+}
+

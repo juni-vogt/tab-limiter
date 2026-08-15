@@ -58,6 +58,59 @@ const updateBadge = async (options) => {
 	});
 	await chrome.action.setBadgeBackgroundColor({ color: "#4CAF50" }); // Green color
 };
+const matchDomain = (urlStr, ruleDomain) => {
+	try {
+		if (!urlStr) return false;
+		const hostname = new URL(urlStr).hostname.toLowerCase();
+		const target = ruleDomain.toLowerCase().trim();
+		return hostname === target || hostname.endsWith('.' + target);
+	} catch (e) {
+		return false;
+	}
+};
+
+const checkSiteLimitViolation = async (url, siteLimits, triggerTabId = null) => {
+	const matchingRule = siteLimits.find(rule => matchDomain(url, rule.domain));
+	if (!matchingRule) return null;
+
+	const allTabs = await chrome.tabs.query({});
+	let matchCount = 0;
+	for (const t of allTabs) {
+		const tabUrl = (t.id === triggerTabId) ? url : t.url;
+		if (tabUrl && matchDomain(tabUrl, matchingRule.domain)) {
+			matchCount++;
+		}
+	}
+
+	if (matchCount > matchingRule.limit) {
+		return matchingRule;
+	}
+	return null;
+};
+
+const handleSiteLimitViolation = async (tab, rule) => {
+	try {
+		await chrome.tabs.remove(tab.id);
+	} catch (err) {
+		console.warn(`Tab ${tab.id} could not be closed:`, err.message || err);
+	}
+
+	const options = await getOptions();
+	if (options.displayAlert) {
+		await i18n.init();
+		const title = i18n.t("siteLimitAlertTitle") || "Site Limit Reached";
+		const message = i18n.t("siteLimitAlertMessage", { limit: rule.limit, domain: rule.domain }) || 
+			`You cannot open more than ${rule.limit} tabs for ${rule.domain}.`;
+
+		await chrome.notifications.create(`site-limit-alert-${Date.now()}`, {
+			type: "basic",
+			iconUrl: "icons/128.png",
+			title: title,
+			message: message,
+			priority: 2
+		});
+	}
+};
 
 // only resolves if there are too many tabs
 const detectTooManyTabsInWindow = async (options) => {
@@ -244,6 +297,15 @@ const injectTitleCountdown = async (tabId, expireTimestamp) => {
 const handleTabCreated = async (tab) => {
 	const options = await getOptions();
 	
+	// Check site limits first
+	if (options.siteLimits && options.siteLimits.length > 0 && tab.url) {
+		const violation = await checkSiteLimitViolation(tab.url, options.siteLimits, tab.id);
+		if (violation) {
+			await handleSiteLimitViolation(tab, violation);
+			return;
+		}
+	}
+	
 	const [windowViolation, totalViolation] = await Promise.all([
 		detectTooManyTabsInWindow(options),
 		detectTooManyTabsInTotal(options)
@@ -383,6 +445,16 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 			}
 		}
 	}
+
+	if (changeInfo.url) {
+		const options = await getOptions();
+		if (options.siteLimits && options.siteLimits.length > 0) {
+			const violation = await checkSiteLimitViolation(changeInfo.url, options.siteLimits, tabId);
+			if (violation) {
+				await handleSiteLimitViolation(tab, violation);
+			}
+		}
+	}
 });
 
 // Message listener to receive second-by-second updates for active temporary tab under 1 minute
@@ -418,7 +490,8 @@ const app = {
 				countPinnedTabs: false,
 				displayBadge: false,
 				alertMessage: i18n.t("defaultAlertMessage") || "You decided not to open more than {maxPlace} tabs in {place}",
-				language: "en"
+				language: "en",
+				siteLimits: []
 			}
 		});
 

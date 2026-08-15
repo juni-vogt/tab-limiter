@@ -29,5 +29,13 @@
   "tempTabLimitReachedTitle": "تم الوصول للحد الأقصى للألسنة المؤقتة",
   "tempTabLimitReachedMessage": "لقد وصلت للحد الأقصى للألسنة المؤقتة المسموح بها ({max}). تم إغلاق هذا اللسان.",
   "tabLimiterAlertTitle": "محدد الألسنة (Tab Limiter)",
-  "defaultAlertMessage": "لقد اخترت عدم فتح أكثر من {maxPlace} ألسنة في {place}"
+  "defaultAlertMessage": "لقد اخترت عدم فتح أكثر من {maxPlace} ألسنة في {place}",
+  "siteLimitsTitle": "حدود المواقع",
+  "newSiteDomainPlaceholder": "مثال: youtube.com",
+  "addSiteLimitBtn": "إضافة حد",
+  "siteLimitUnit": "ألسنة",
+  "deleteBtn": "حذف",
+  "siteLimitAlertTitle": "تم الوصول للحد الأقصى للموقع",
+  "siteLimitAlertMessage": "لا يمكنك فتح أكثر من {limit} ألسنة لموقع {domain}.",
+  "invalidDomainAlert": "يرجى إدخال اسم موقع (نطاق) صالح."
 }
