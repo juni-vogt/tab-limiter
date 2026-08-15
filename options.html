@@ -1,68 +1,78 @@
 <!doctype html>
-
+<html>
 <head>
 	<title>Tab Limiter's Popup</title>
-
 	<meta charset="utf-8">
 	<link rel="stylesheet" href="options.css">
+	<script src="i18n.js"></script>
 	<script src="options.js"></script>
 </head>
 
 <body>
-	<h1>Options</h1>
-	<div id="options">
-		<input id="maxTotal" type="number" min="1" max="1337">
-		<label for="maxTotal">Max. total tabs</label>
-
-		<input id="maxWindow" type="number" min="1" max="1337">
-		<label for="maxWindow">Max. tabs in one window</label>
-
-		<input id="displayBadge" type="checkbox">
-		<label for="displayBadge" id="displayBadgeLabel">Show remaining tabs badge</label>
-
-		<input id="countPinnedTabs" type="checkbox">
-		<label for="countPinnedTabs" id="countPinnedTabsLabel">Count pinned tabs</label>
-
-		<input id="exceedTabNewWindow" type="checkbox">
-		<label for="exceedTabNewWindow" id="exceedTabNewWindowLabel">When window limit is hit, open tab in new window</label>
-
-		<input class="isDependedOnByNextOption" id="allowTempTabs" type="checkbox">
-		<label for="allowTempTabs" id="allowTempTabsLabel">Allow temporary tab when limit is hit</label>
-
-		<input class="dependent-option" id="tempTabDuration" type="number" min="1" max="1440">
-		<label class="dependent-option" for="tempTabDuration">Temporary tab duration (minutes)</label>
-
-		<input class="dependent-option" id="maxTempTabs" type="number" min="1" max="100">
-		<label class="dependent-option" for="maxTempTabs">Max. temporary tabs allowed</label>
-
-		<input class="isDependedOnByNextOption" id="displayAlert" type="checkbox">
-		<label for="displayAlert" id="displayAlertLabel">Display alert box</label>
-
-		<input id="alertMessage" type="text">
-		<label for="alertMessage">Alert box message</label>
+	<div id="header-container">
+		<h1 data-i18n="optionsTitle">Options</h1>
+		<div id="language-selector-container">
+			<label for="language-selector" data-i18n="selectLanguageLabel">Language:</label>
+			<select id="language-selector">
+				<option value="en">English</option>
+				<option value="ar">العربية</option>
+			</select>
+		</div>
 	</div>
 
+	<div id="options">
+		<input id="maxTotal" type="number" min="1" max="1337">
+		<label for="maxTotal" data-i18n="maxTotalLabel">Max. total tabs</label>
+
+		<input id="maxWindow" type="number" min="1" max="1337">
+		<label for="maxWindow" data-i18n="maxWindowLabel">Max. tabs in one window</label>
+
+		<input id="displayBadge" type="checkbox">
+		<label for="displayBadge" id="displayBadgeLabel" data-i18n="displayBadgeLabel">Show remaining tabs badge</label>
+
+		<input id="countPinnedTabs" type="checkbox">
+		<label for="countPinnedTabs" id="countPinnedTabsLabel" data-i18n="countPinnedTabsLabel">Count pinned tabs</label>
+
+		<input id="exceedTabNewWindow" type="checkbox">
+		<label for="exceedTabNewWindow" id="exceedTabNewWindowLabel" data-i18n="exceedTabNewWindowLabel">When window limit is hit, open tab in new window</label>
+
+		<input class="isDependedOnByNextOption" id="allowTempTabs" type="checkbox">
+		<label for="allowTempTabs" id="allowTempTabsLabel" data-i18n="allowTempTabsLabel">Allow temporary tab when limit is hit</label>
+
+		<input class="dependent-option" id="tempTabDuration" type="number" min="1" max="1440">
+		<label class="dependent-option" for="tempTabDuration" data-i18n="tempTabDurationLabel">Temporary tab duration (minutes)</label>
+
+		<input class="dependent-option" id="maxTempTabs" type="number" min="1" max="100">
+		<label class="dependent-option" for="maxTempTabs" data-i18n="maxTempTabsLabel">Max. temporary tabs allowed</label>
+
+		<input class="isDependedOnByNextOption" id="displayAlert" type="checkbox">
+		<label for="displayAlert" id="displayAlertLabel" data-i18n="displayAlertLabel">Display alert box</label>
+
+		<input id="alertMessage" type="text">
+		<label for="alertMessage" data-i18n="alertMessageLabel">Alert box message</label>
+	</div>
 
 	<input id="info" type="checkbox">
-	<label for="info">{Placeholders}</label>
+	<label for="info" data-i18n="placeholdersLabel">{Placeholders}</label>
 	<div class="container">
-		<p>You can use <code>{<em>name</em>}</code> syntax for placeholders in the alert box message.</p>
+		<p data-i18n="placeholdersDesc">You can use <code>{<em>name</em>}</code> syntax for placeholders in the alert box message.</p>
 		<dl>
 			<dt>{place}</dt>
-			<dd>"one window" or "total", depending on where there were too many tabs. If both, uses "total".</dd>
+			<dd data-i18n="placeholderPlace">"one window" or "total", depending on where there were too many tabs. If both, uses "total".</dd>
 			<dt>{maxPlace}</dt>
-			<dd>maxTotal or maxWindow, depending on where there were too many tabs. If both, uses "total".</dd>
+			<dd data-i18n="placeholderMaxPlace">maxTotal or maxWindow, depending on where there were too many tabs. If both, uses "total".</dd>
 
 			<dt>{maxTotal}</dt>
-			<dd>Max. number of total tabs</dd>
+			<dd data-i18n="placeholderMaxTotal">Max. number of total tabs</dd>
 			<dt>{maxWindow}</dt>
-			<dd>Max. number of tabs in one window</dd>
+			<dd data-i18n="placeholderMaxWindow">Max. number of tabs in one window</dd>
 		</dl>
 	</div>
 
-	<p id="status">Change values to update them</p>
+	<p id="status" data-i18n="statusChangeToUpdate">Change values to update them</p>
 
-	<p class="message hidden">
+	<p class="message hidden" data-i18n="changelogMessage">
 		Hello everyone, welcome to version 0.3.0! See the changelog at the <a href="https://github.com/matthias-vogt/tab-limiter/releases" target="_blank">github repo</a>. Thanks for using Tab Limiter! :)
 	</p>
 </body>
+</html>

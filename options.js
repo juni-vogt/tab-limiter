@@ -46,14 +46,18 @@ const saveOptions = async () => {
 		values[input.id] = value;
 	}
 
+	// Save selected language as well
+	const langSelect = document.getElementById('language-selector');
+	values['language'] = langSelect.value;
+
 	const options = values;
 
 	await chrome.storage.sync.set(options);
 
-	// Update status to let user know options were saved.
+	// Update status to let user know options were saved (dynamically localized)
 	const status = document.getElementById('status');
 	status.className = 'notice';
-	status.textContent = 'Options saved.';
+	status.textContent = i18n.t('statusSaved');
 	setTimeout(() => {
 		status.className += ' invisible';
 	}, 100);
@@ -61,22 +65,31 @@ const saveOptions = async () => {
 	await updateBadge(options);
 };
 
-// Restores select box and checkbox state using the preferences
-// stored in chrome.storage.
+// Restores options state using the preferences stored in chrome.storage
 const restoreOptions = async () => {
 	const defaults = await chrome.storage.sync.get("defaultOptions");
 	const options = await chrome.storage.sync.get(defaults.defaultOptions);
 
+	// Restore input values
 	for (let i = 0; i < $inputs.length; i++) {
 		const input = $inputs[i];
 		const valueType = input.type === "checkbox" ? "checked" : "value";
 		input[valueType] = options[input.id];
+	}
+
+	// Restore language selector
+	const langSelect = document.getElementById('language-selector');
+	if (langSelect) {
+		langSelect.value = options['language'] || 'en';
 	}
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
 	$inputs = document.querySelectorAll('#options input');
 	await restoreOptions();
+	
+	// Translate the page on load
+	await i18n.translatePage();
 
 	const onChangeInputs = document.querySelectorAll('#options [type="checkbox"], #options [type="number"]');
 	const onKeyupInputs = document.querySelectorAll('#options [type="text"], #options [type="number"]');
@@ -86,6 +99,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 	}
 	for (let i = 0; i < onKeyupInputs.length; i++) {
 		onKeyupInputs[i].addEventListener('keyup', saveOptions);
+	}
+
+	// Language dropdown listener
+	const langSelect = document.getElementById('language-selector');
+	if (langSelect) {
+		langSelect.addEventListener('change', async () => {
+			await saveOptions();
+			// Re-translate the DOM immediately
+			await i18n.translatePage();
+		});
 	}
 
 	// show special message

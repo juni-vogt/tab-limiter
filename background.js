@@ -1,3 +1,5 @@
+importScripts('i18n.js');
+
 const tabQuery = async (options, params = {}) => {
 	if (!options.countPinnedTabs) {
 		params.pinned = false; // only non-pinned tabs
@@ -80,6 +82,8 @@ const getOptions = async () => {
 const displayAlert = async (options, place) => {
 	if (!options.displayAlert) return;
 
+	await i18n.init();
+
 	const capitalizeFirstLetter = (string) => {
 		return string[0].toUpperCase() + string.slice(1);
 	};
@@ -88,7 +92,7 @@ const displayAlert = async (options, place) => {
 		switch (p1) {
 			case "place":
 			case "which": // backwards compatibility
-				return place === "window" ? "one window" : "total";
+				return place === "window" ? i18n.t("placeholderPlaceWindow") || "one window" : i18n.t("placeholderPlaceTotal") || "total";
 
 			case "maxPlace":
 			case "maxWhich": // backwards compatibility
@@ -108,7 +112,7 @@ const displayAlert = async (options, place) => {
 	await chrome.notifications.create("tab-limiter-alert", {
 		type: "basic",
 		iconUrl: "icons/128.png",
-		title: "Tab Limiter",
+		title: i18n.t("tabLimiterAlertTitle"),
 		message: renderedMessage,
 		priority: 2
 	});
@@ -243,6 +247,8 @@ const handleTabCreated = async (tab) => {
 	const activeTempTabCount = Object.keys(session.tempTabs || {}).length;
 	const maxTempTabs = parseInt(options.maxTempTabs, 10) || 5;
 
+	await i18n.init();
+
 	if (options.allowTempTabs && activeTempTabCount < maxTempTabs) {
 		const duration = parseFloat(options.tempTabDuration) || 10;
 		const expireTimestamp = Date.now() + duration * 60000;
@@ -263,8 +269,8 @@ const handleTabCreated = async (tab) => {
 		await chrome.notifications.create(`temp-tab-created-${tab.id}`, {
 			type: "basic",
 			iconUrl: "icons/128.png",
-			title: "Temporary Tab Allowed",
-			message: `You opened a temporary tab that will be closed in ${duration} minute(s).`,
+			title: i18n.t("tempTabCreatedTitle"),
+			message: i18n.t("tempTabCreatedMessage", { duration }),
 			priority: 1
 		});
 
@@ -280,8 +286,8 @@ const handleTabCreated = async (tab) => {
 		await chrome.notifications.create("temp-tab-limit-reached", {
 			type: "basic",
 			iconUrl: "icons/128.png",
-			title: "Temporary Tab Limit Reached",
-			message: `You have reached the maximum allowed temporary tabs (${maxTempTabs}). This tab was closed.`,
+			title: i18n.t("tempTabLimitReachedTitle"),
+			message: i18n.t("tempTabLimitReachedMessage", { max: maxTempTabs }),
 			priority: 2
 		});
 	} else {
@@ -315,11 +321,12 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 		if (!isNaN(tabId)) {
 			try {
 				await chrome.tabs.remove(tabId);
+				await i18n.init();
 				await chrome.notifications.create(`temp-tab-closed-${tabId}`, {
 					type: "basic",
 					iconUrl: "icons/128.png",
-					title: "Temporary Tab Closed",
-					message: "The temporary tab duration expired, and the tab was closed.",
+					title: i18n.t("tempTabClosedTitle"),
+					message: i18n.t("tempTabClosedMessage"),
 					priority: 1
 				});
 			} catch (err) {
@@ -363,6 +370,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 
 const app = {
 	init: async function() {
+		await i18n.init();
+
 		await chrome.storage.sync.set({
 			defaultOptions: {
 				maxTotal: 50,
@@ -374,7 +383,8 @@ const app = {
 				displayAlert: true,
 				countPinnedTabs: false,
 				displayBadge: false,
-				alertMessage: "You decided not to open more than {maxPlace} tabs in {place}"
+				alertMessage: i18n.t("defaultAlertMessage") || "You decided not to open more than {maxPlace} tabs in {place}",
+				language: "en"
 			}
 		});
 
