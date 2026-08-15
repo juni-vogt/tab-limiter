@@ -111,7 +111,6 @@ const playNotificationSound = async () => {
 const handleSiteLimitViolation = async (tab, rule) => {
 	try {
 		await chrome.tabs.remove(tab.id);
-		await playNotificationSound();
 	} catch (err) {
 		console.warn(`Tab ${tab.id} could not be closed:`, err.message || err);
 	}
@@ -130,6 +129,7 @@ const handleSiteLimitViolation = async (tab, rule) => {
 			message: message,
 			priority: 2
 		});
+		await playNotificationSound();
 	}
 };
 
@@ -196,6 +196,7 @@ const displayAlert = async (options, place) => {
 		message: renderedMessage,
 		priority: 2
 	});
+	await playNotificationSound();
 };
 
 // Helper for session storage to maintain state across service worker restarts
@@ -240,7 +241,6 @@ const handleExceedTabs = async (tab, options, place) => {
 			await chrome.windows.create({ tabId: tab.id, focused: true });
 		} else {
 			await chrome.tabs.remove(tab.id);
-			await playNotificationSound();
 		}
 	} catch (err) {
 		console.warn(`Tab ${tab.id} could not be closed or moved:`, err.message || err);
@@ -391,6 +391,7 @@ const handleTabCreated = async (tab) => {
 			message: i18n.t("tempTabLimitReachedMessage", { max: maxTempTabs }),
 			priority: 2
 		});
+		await playNotificationSound();
 	} else {
 		await displayAlert(options, place); // Alert about opening too many tabs
 	}
