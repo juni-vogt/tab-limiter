@@ -27,9 +27,15 @@ const updateBadge = async (options) => {
 		if (expireTimestamp) {
 			const remainingMs = expireTimestamp - Date.now();
 			if (remainingMs > 0) {
-				const remainingMin = Math.ceil(remainingMs / 60000);
-				await chrome.action.setBadgeText({ text: `${remainingMin}m` });
-				await chrome.action.setBadgeBackgroundColor({ color: "#FF4500" }); // Deep Orange for visual alert
+				const remainingSec = Math.ceil(remainingMs / 1000);
+				if (remainingSec < 60) {
+					await chrome.action.setBadgeText({ text: `${remainingSec}s` });
+					await chrome.action.setBadgeBackgroundColor({ color: "#FF0000" }); // Bright Red for final minute
+				} else {
+					const remainingMin = Math.ceil(remainingMs / 60000);
+					await chrome.action.setBadgeText({ text: `${remainingMin}m` });
+					await chrome.action.setBadgeBackgroundColor({ color: "#FF4500" }); // Deep Orange for minutes
+				}
 				return;
 			}
 		}
@@ -170,7 +176,7 @@ const injectTitleCountdown = async (tabId, expireTimestamp) => {
 	try {
 		await chrome.scripting.executeScript({
 			target: { tabId },
-			func: (expireTimestamp) => {
+			func: (expireTimestamp, tabId) => {
 				if (window.__tempTabInterval) {
 					clearInterval(window.__tempTabInterval);
 				}
@@ -187,7 +193,18 @@ const injectTitleCountdown = async (tabId, expireTimestamp) => {
 						}
 						return;
 					}
+					
 					const remainingSec = Math.ceil(remainingMs / 1000);
+					
+					// Send tick message to background script to update badge in seconds
+					if (remainingSec < 60) {
+						chrome.runtime.sendMessage({
+							action: "tempTabTick",
+							tabId: tabId,
+							remainingMs: remainingMs
+						});
+					}
+
 					const minutes = Math.floor(remainingSec / 60);
 					const seconds = remainingSec % 60;
 					const pad = (n) => n.toString().padStart(2, '0');
@@ -217,7 +234,7 @@ const injectTitleCountdown = async (tabId, expireTimestamp) => {
 				window.__tempTabInterval = setInterval(updateTitle, 1000);
 				updateTitle();
 			},
-			args: [expireTimestamp]
+			args: [expireTimestamp, tabId]
 		});
 	} catch (err) {
 		console.log(`Could not inject countdown to tab ${tabId}:`, err.message || err);
@@ -365,6 +382,23 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 				await injectTitleCountdown(tabId, expireTimestamp);
 			}
 		}
+	}
+});
+
+// Message listener to receive second-by-second updates for active temporary tab under 1 minute
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+	if (message.action === "tempTabTick") {
+		// Only update badge if the ticking tab is the active tab
+		chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+			const activeTab = tabs[0];
+			if (activeTab && activeTab.id === message.tabId) {
+				const remainingSec = Math.ceil(message.remainingMs / 1000);
+				if (remainingSec > 0 && remainingSec < 60) {
+					chrome.action.setBadgeText({ text: `${remainingSec}s` });
+					chrome.action.setBadgeBackgroundColor({ color: "#FF0000" }); // Red color for final 60s
+				}
+			}
+		});
 	}
 });
 
