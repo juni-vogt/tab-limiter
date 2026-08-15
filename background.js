@@ -88,9 +88,30 @@ const checkSiteLimitViolation = async (url, siteLimits, triggerTabId = null) => 
 	return null;
 };
 
+const playNotificationSound = async () => {
+	try {
+		await chrome.offscreen.createDocument({
+			url: 'offscreen.html',
+			reasons: ['AUDIO_PLAYBACK'],
+			justification: 'Play notification sound when tab limit is exceeded'
+		});
+	} catch (err) {
+		// Ignore if already exists
+	}
+	try {
+		await chrome.runtime.sendMessage({
+			action: 'play_sound',
+			file: 'universfield-new-notification-07-210334.mp3'
+		});
+	} catch (err) {
+		console.warn('Failed to send play_sound message:', err);
+	}
+};
+
 const handleSiteLimitViolation = async (tab, rule) => {
 	try {
 		await chrome.tabs.remove(tab.id);
+		await playNotificationSound();
 	} catch (err) {
 		console.warn(`Tab ${tab.id} could not be closed:`, err.message || err);
 	}
@@ -219,6 +240,7 @@ const handleExceedTabs = async (tab, options, place) => {
 			await chrome.windows.create({ tabId: tab.id, focused: true });
 		} else {
 			await chrome.tabs.remove(tab.id);
+			await playNotificationSound();
 		}
 	} catch (err) {
 		console.warn(`Tab ${tab.id} could not be closed or moved:`, err.message || err);
@@ -459,6 +481,9 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 
 // Message listener to receive second-by-second updates for active temporary tab under 1 minute
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+	if (message.action === 'sound_finished') {
+		chrome.offscreen.closeDocument().catch(() => {});
+	}
 	if (message.action === "tempTabTick") {
 		// Only update badge if the ticking tab is the active tab
 		chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {

@@ -27,7 +27,8 @@
 		"storage",
 		"notifications",
 		"alarms",
-		"scripting"
+		"scripting",
+		"offscreen"
 	],
 	"host_permissions": [
 		"<all_urls>"
