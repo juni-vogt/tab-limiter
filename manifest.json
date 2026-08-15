@@ -25,7 +25,11 @@
 	"permissions": [
 		"storage",
 		"notifications",
-		"alarms"
+		"alarms",
+		"scripting"
+	],
+	"host_permissions": [
+		"<all_urls>"
 	],
 
 	"manifest_version": 3

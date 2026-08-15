@@ -46,7 +46,8 @@ h1 {
 }
 
 .isDependedOnByNextOption:not(:checked) + label + input,
-.isDependedOnByNextOption:not(:checked) + label + input + label {
+.isDependedOnByNextOption:not(:checked) + label + input + label,
+.isDependedOnByNextOption:not(:checked) ~ .dependent-option {
 	opacity: .4;
 }
 

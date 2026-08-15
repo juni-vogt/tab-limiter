@@ -16,6 +16,24 @@ const totalRemaining = async (options) => {
 };
 
 const updateBadge = async (options) => {
+	// Check if the current active tab is a temporary tab
+	const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+	if (activeTab) {
+		const session = await getSessionData();
+		const expireTimestamp = session.tempTabs[activeTab.id];
+		
+		if (expireTimestamp) {
+			const remainingMs = expireTimestamp - Date.now();
+			if (remainingMs > 0) {
+				const remainingMin = Math.ceil(remainingMs / 60000);
+				await chrome.action.setBadgeText({ text: `${remainingMin}m` });
+				await chrome.action.setBadgeBackgroundColor({ color: "#FF4500" }); // Deep Orange for visual alert
+				return;
+			}
+		}
+	}
+
+	// Otherwise, display standard remaining tabs badge or clear it
 	if (!options.displayBadge) {
 		await chrome.action.setBadgeText({ text: "" });
 		return;
@@ -26,10 +44,11 @@ const updateBadge = async (options) => {
 		totalRemaining(options)
 	]);
 	
-	const minRemaining = Math.min(remWindow, remTotal);
+	const minRemaining = Math.max(0, Math.min(remWindow, remTotal));
 	await chrome.action.setBadgeText({
 		text: minRemaining.toString()
 	});
+	await chrome.action.setBadgeBackgroundColor({ color: "#4CAF50" }); // Green color
 };
 
 // only resolves if there are too many tabs
@@ -101,7 +120,8 @@ const getSessionData = async () => {
 		tabCount: -1,
 		previousTabCount: -1,
 		amountOfTabsCreated: -1,
-		passes: 0
+		passes: 0,
+		tempTabs: {} // format: { tabId: expireTimestamp }
 	});
 };
 
@@ -142,6 +162,64 @@ const handleExceedTabs = async (tab, options, place) => {
 	}
 };
 
+const injectTitleCountdown = async (tabId, expireTimestamp) => {
+	try {
+		await chrome.scripting.executeScript({
+			target: { tabId },
+			func: (expireTimestamp) => {
+				if (window.__tempTabInterval) {
+					clearInterval(window.__tempTabInterval);
+				}
+				if (!window.__originalTitle) {
+					window.__originalTitle = document.title;
+				}
+
+				const updateTitle = () => {
+					const remainingMs = expireTimestamp - Date.now();
+					if (remainingMs <= 0) {
+						clearInterval(window.__tempTabInterval);
+						if (window.__titleObserver) {
+							window.__titleObserver.disconnect();
+						}
+						return;
+					}
+					const remainingSec = Math.ceil(remainingMs / 1000);
+					const minutes = Math.floor(remainingSec / 60);
+					const seconds = remainingSec % 60;
+					const pad = (n) => n.toString().padStart(2, '0');
+					const prefix = `[${pad(minutes)}:${pad(seconds)}] `;
+					
+					if (window.__titleObserver) window.__titleObserver.disconnect();
+					document.title = prefix + window.__originalTitle;
+					if (window.__titleObserver) {
+						const titleEl = document.querySelector('title');
+						if (titleEl) {
+							window.__titleObserver.observe(titleEl, { subtree: true, characterData: true, childList: true });
+						}
+					}
+				};
+
+				const titleEl = document.querySelector('title');
+				if (titleEl && !window.__titleObserver) {
+					window.__titleObserver = new MutationObserver(() => {
+						const currentTitle = document.title;
+						if (!currentTitle.startsWith('[')) {
+							window.__originalTitle = currentTitle;
+						}
+					});
+					window.__titleObserver.observe(titleEl, { subtree: true, characterData: true, childList: true });
+				}
+
+				window.__tempTabInterval = setInterval(updateTitle, 1000);
+				updateTitle();
+			},
+			args: [expireTimestamp]
+		});
+	} catch (err) {
+		console.log(`Could not inject countdown to tab ${tabId}:`, err.message || err);
+	}
+};
+
 const handleTabCreated = async (tab) => {
 	const options = await getOptions();
 	
@@ -162,10 +240,26 @@ const handleTabCreated = async (tab) => {
 		return;
 	}
 
-	if (options.allowTempTabs) {
+	const activeTempTabCount = Object.keys(session.tempTabs || {}).length;
+	const maxTempTabs = parseInt(options.maxTempTabs, 10) || 5;
+
+	if (options.allowTempTabs && activeTempTabCount < maxTempTabs) {
 		const duration = parseFloat(options.tempTabDuration) || 10;
+		const expireTimestamp = Date.now() + duration * 60000;
+		
+		// Save temporary tab expiration to session storage
+		const tempTabs = { ...session.tempTabs, [tab.id]: expireTimestamp };
+		await setSessionData({ tempTabs });
+
+		// Schedule alarm to remove this tab later
 		await chrome.alarms.create(`temp-tab-${tab.id}`, { delayInMinutes: duration });
 		
+		// Ensure badge update ticker is active
+		const tickerAlarm = await chrome.alarms.get("badge-ticker");
+		if (!tickerAlarm) {
+			await chrome.alarms.create("badge-ticker", { periodInMinutes: 1 });
+		}
+
 		await chrome.notifications.create(`temp-tab-created-${tab.id}`, {
 			type: "basic",
 			iconUrl: "icons/128.png",
@@ -173,10 +267,26 @@ const handleTabCreated = async (tab) => {
 			message: `You opened a temporary tab that will be closed in ${duration} minute(s).`,
 			priority: 1
 		});
+
+		// Inject live countdown timer in the tab title
+		await injectTitleCountdown(tab.id, expireTimestamp);
+
+		await app.update();
 		return; // Allow the tab to stay open for now
 	}
 
-	await displayAlert(options, place); // Alert about opening too many tabs
+	// If temporary tabs are enabled but limit is reached, notify and close tab
+	if (options.allowTempTabs && activeTempTabCount >= maxTempTabs) {
+		await chrome.notifications.create("temp-tab-limit-reached", {
+			type: "basic",
+			iconUrl: "icons/128.png",
+			title: "Temporary Tab Limit Reached",
+			message: `You have reached the maximum allowed temporary tabs (${maxTempTabs}). This tab was closed.`,
+			priority: 2
+		});
+	} else {
+		await displayAlert(options, place); // Alert about opening too many tabs
+	}
 
 	if (createdCount === 1) {
 		// If exactly one tab was created, remove this tab
@@ -192,8 +302,13 @@ const handleTabCreated = async (tab) => {
 	}
 };
 
-// Alarm listener to close expired temporary tabs
+// Alarm listener to close expired temporary tabs and tick down the badge
 chrome.alarms.onAlarm.addListener(async (alarm) => {
+	if (alarm.name === "badge-ticker") {
+		await app.update();
+		return;
+	}
+
 	if (alarm.name.startsWith("temp-tab-")) {
 		const tabIdStr = alarm.name.slice("temp-tab-".length);
 		const tabId = parseInt(tabIdStr, 10);
@@ -217,6 +332,33 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 // Listener to clean up alarms when temporary tabs are closed manually
 chrome.tabs.onRemoved.addListener(async (tabId) => {
 	await chrome.alarms.clear(`temp-tab-${tabId}`);
+	
+	const session = await getSessionData();
+	if (session.tempTabs && session.tempTabs[tabId]) {
+		delete session.tempTabs[tabId];
+		await setSessionData({ tempTabs: session.tempTabs });
+	}
+
+	// If no more temporary tabs, clear the ticker alarm
+	if (!session.tempTabs || Object.keys(session.tempTabs).length === 0) {
+		await chrome.alarms.clear("badge-ticker");
+	}
+	
+	await app.update();
+});
+
+// Re-inject countdown when tab finishes loading/navigating
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+	if (changeInfo.status === "complete") {
+		const session = await getSessionData();
+		const expireTimestamp = session.tempTabs[tabId];
+		if (expireTimestamp) {
+			const remainingMs = expireTimestamp - Date.now();
+			if (remainingMs > 0) {
+				await injectTitleCountdown(tabId, expireTimestamp);
+			}
+		}
+	}
 });
 
 const app = {
@@ -228,6 +370,7 @@ const app = {
 				exceedTabNewWindow: false,
 				allowTempTabs: false,
 				tempTabDuration: 10,
+				maxTempTabs: 5,
 				displayAlert: true,
 				countPinnedTabs: false,
 				displayBadge: false,
@@ -237,6 +380,7 @@ const app = {
 
 		// Event handlers
 		chrome.tabs.onCreated.addListener(handleTabCreated);
+		chrome.tabs.onActivated.addListener(app.update); // Update badge when active tab changes
 
 		// Update Badge when…
 		chrome.windows.onFocusChanged.addListener(app.update);
@@ -253,3 +397,10 @@ const app = {
 
 app.init();
 app.update();
+
+// Update badge when options change
+chrome.storage.onChanged.addListener(async (changes, namespace) => {
+	if (namespace === "sync") {
+		await app.update();
+	}
+});
